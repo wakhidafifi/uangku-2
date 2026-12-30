@@ -3,7 +3,7 @@
 // Other apps on wakhidafifi.github.io share this origin and its caches, so
 // only caches starting with PREFIX are this app's to keep or delete.
 const PREFIX = 'uangku-2-';
-const VERSION = `${PREFIX}1.6.1`;
+const VERSION = `${PREFIX}1.6.2`;
 const FILES = [
   './',
   'index.html',

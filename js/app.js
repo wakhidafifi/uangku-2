@@ -4,7 +4,7 @@ import { fetchPrices, searchCoins, POPULAR_COINS } from './prices.js';
 import { buildXlsx } from './xlsx.js';
 import { barList, monthlyBars, trendLine, installChartHandlers } from './charts.js';
 
-export const APP_VERSION = '1.6.1';
+export const APP_VERSION = '1.6.2';
 const PRICE_MAX_AGE = 15 * 60 * 1000;
 
 const $ = (sel, root = document) => root.querySelector(sel);

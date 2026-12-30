@@ -1,4 +1,6 @@
-# Uangku
+# Uangku 2
+
+Duplikat terpisah dari [Uangku](https://github.com/wakhidafifi/keuangan), dipakai di https://wakhidafifi.github.io/uangku-2/. Data, tema, cache dan pengaturannya terpisah dari Uangku walaupun keduanya berada di wakhidafifi.github.io: database `uangku-2`, cache `uangku-2-…`, dan kunci `uangku-2-theme` serta `uangku-2-privacy`. Backup dari Uangku bisa dipulihkan di sini, begitu pula sebaliknya.
 
 Aplikasi untuk mencatat aset (tabungan, emas, saham, kripto, lainnya), penghasilan dan pengeluaran rutin, serta pengeluaran harian. Bentuknya PWA, yaitu aplikasi web yang dipasang ke layar utama HP. Aplikasi ini bisa dipakai tanpa internet.
 

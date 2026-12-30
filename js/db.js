@@ -2,8 +2,8 @@
 // the savings balance it moves happens in one database transaction.
 import { balanceChanges } from './logic.js';
 
-// Kept from the app's first name: renaming it would leave the saved data behind.
-const DB_NAME = 'keuangan';
+// Its own database: Uangku at /keuangan/ shares this origin, and so would share a database of the same name.
+const DB_NAME = 'uangku-2';
 // Version 2 added 'goals'. An upgrade only ever adds stores, so nothing saved is touched.
 const DB_VERSION = 2;
 export const STORES = ['assets', 'transactions', 'recurring', 'snapshots', 'settings', 'goals'];

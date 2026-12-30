@@ -181,7 +181,7 @@ function currentView() {
 // tooltips (data-tip) and toasts alike. Form inputs hold bare digits, so they
 // stay editable. Charts hide their value axis through the body class.
 
-const PRIVACY_KEY = 'keuangan-privacy';
+const PRIVACY_KEY = 'uangku-2-privacy';
 
 let amountsHidden = false;
 try { amountsHidden = localStorage.getItem(PRIVACY_KEY) === '1'; } catch { /* storage blocked */ }
@@ -676,7 +676,7 @@ const THEMES = [
   { id: 'emas', label: 'Emas', light: '#9a5a00', dark: '#f2b740', darkBg: '#15120d' },
   { id: 'grafit', label: 'Grafit', light: '#2f3640', dark: '#d7dce2', darkBg: '#111214' },
 ];
-const THEME_KEY = 'keuangan-theme';
+const THEME_KEY = 'uangku-2-theme';
 
 function currentTheme() {
   let id = null;
@@ -738,7 +738,7 @@ function viewMore() {
       <button class="danger" data-action="wipe-all">Hapus semua data</button>
     </section>
 
-    <p class="footnote">Uangku ${APP_VERSION} · data tidak dikirim ke mana pun. Hanya nama koin yang dikirim ke CoinGecko untuk mengambil harga.</p>
+    <p class="footnote">Uangku 2 ${APP_VERSION} · data tidak dikirim ke mana pun. Hanya nama koin yang dikirim ke CoinGecko untuk mengambil harga.</p>
     <div class="center"><button data-action="check-update">Periksa update</button></div>
     <p class="copyright">Copyright by warclorf</p>`;
 }
@@ -1188,14 +1188,14 @@ function workbook() {
 }
 
 function exportXlsx() {
-  download(buildXlsx(workbook()), `uangku-${L.todayISO()}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  download(buildXlsx(workbook()), `uangku-2-${L.todayISO()}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   toast('File Excel tersimpan di folder Download');
 }
 
 async function backupJson() {
   const data = await db.exportAll();
   const json = JSON.stringify({ app: 'keuangan', format: 1, exportedAt: new Date().toISOString(), data }, null, 1);
-  download(new TextEncoder().encode(json), `uangku-backup-${L.todayISO()}.json`, 'application/json');
+  download(new TextEncoder().encode(json), `uangku-2-backup-${L.todayISO()}.json`, 'application/json');
   await saveSetting('lastBackupAt', Date.now());
   render();
   toast('Backup tersimpan di folder Download');

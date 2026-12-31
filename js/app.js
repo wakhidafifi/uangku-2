@@ -4,7 +4,7 @@ import { fetchPrices, searchCoins, POPULAR_COINS } from './prices.js';
 import { buildXlsx } from './xlsx.js';
 import { barList, monthlyBars, trendLine, installChartHandlers } from './charts.js';
 
-export const APP_VERSION = '1.7.1';
+export const APP_VERSION = '1.7.2';
 const PRICE_MAX_AGE = 15 * 60 * 1000;
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -1796,8 +1796,10 @@ async function onAction(el) {
       if (!swRegistration) return toast('Update hanya bisa diperiksa dari aplikasi yang terpasang (HTTPS)');
       el.disabled = true;
       try {
-        if (await checkForUpdate()) return toast('Versi baru ditemukan. Ketuk tulisan hijau di atas untuk memakainya.');
+        if (await checkForUpdate()) return toast('Versi baru ditemukan. Ketuk tulisan di bagian atas untuk memakainya.');
         return toast(`Sudah versi terbaru (${APP_VERSION})`);
+      } catch (e) {
+        return toast(`Gagal memeriksa update: ${e?.message ?? e}`);
       } finally { el.disabled = false; }
     }
     case 'del-category': {
@@ -1916,7 +1918,7 @@ function offerUpdate(worker) {
 // downloading or waiting; the banner then offers it.
 async function checkForUpdate() {
   if (!swRegistration) return false;
-  try { await swRegistration.update(); } catch { return false; }
+  await swRegistration.update();
   return !!(swRegistration.installing || swRegistration.waiting);
 }
 
@@ -1936,7 +1938,7 @@ function registerServiceWorker() {
     });
     // Coming back from Recents is no page load, so the browser would not look by itself.
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') checkForUpdate();
+      if (document.visibilityState === 'visible') checkForUpdate().catch(() => {});
     });
   }).catch((e) => console.warn('service worker', e));
   let reloaded = false;

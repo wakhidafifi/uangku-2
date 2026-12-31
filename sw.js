@@ -3,7 +3,7 @@
 // Other apps on wakhidafifi.github.io share this origin and its caches, so
 // only caches starting with PREFIX are this app's to keep or delete.
 const PREFIX = 'uangku-2-';
-const VERSION = `${PREFIX}1.7.1`;
+const VERSION = `${PREFIX}1.7.2`;
 const FILES = [
   './',
   'index.html',
@@ -21,8 +21,19 @@ const FILES = [
   'icons/icon-maskable-512.png',
 ];
 
+// Every file is fetched fresh for the new version: past the browser's cache
+// (cache: 'reload') and past GitHub's CDN, which keeps a file up to 10 minutes
+// (the ?v= query is a URL it has not seen). Otherwise a new version could
+// install with the old version's files and keep them.
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)));
+  e.waitUntil((async () => {
+    const cache = await caches.open(VERSION);
+    await Promise.all(FILES.map(async (f) => {
+      const res = await fetch(new Request(`${f}${f.includes('?') ? '&' : '?'}v=${encodeURIComponent(VERSION)}`, { cache: 'reload' }));
+      if (!res.ok) throw new Error(`${f}: ${res.status}`);
+      await cache.put(f, res);
+    }));
+  })());
 });
 
 self.addEventListener('activate', (e) => {

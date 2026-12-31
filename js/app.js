@@ -4,7 +4,7 @@ import { fetchPrices, searchCoins, POPULAR_COINS } from './prices.js';
 import { buildXlsx } from './xlsx.js';
 import { barList, monthlyBars, trendLine, installChartHandlers } from './charts.js';
 
-export const APP_VERSION = '1.7.0';
+export const APP_VERSION = '1.7.1';
 const PRICE_MAX_AGE = 15 * 60 * 1000;
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -229,6 +229,8 @@ function render() {
   $('#title').textContent = def.title;
   $('#view').innerHTML = mask(def.render());
   $('#fab').hidden = !def.fab;
+  // Prices matter only where assets are valued.
+  $('#net-status').hidden = v !== 'aset';
   document.querySelectorAll('.tabbar a').forEach((a) => {
     if (a.dataset.view === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });

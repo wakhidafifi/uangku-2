@@ -4,7 +4,7 @@
 export const GRAMS_PER_TROY_OUNCE = 31.1034768;
 
 export const ASSET_TYPES = [
-  { id: 'tabungan', label: 'Tabungan', icon: '🏦' },
+  { id: 'tabungan', label: 'Tabungan & Dompet', icon: '🏦' },
   { id: 'emas', label: 'Emas', icon: '🥇' },
   { id: 'saham', label: 'Saham', icon: '📈' },
   { id: 'kripto', label: 'Kripto', icon: '🪙' },
@@ -142,12 +142,15 @@ export function adminFeeRule(asset, fee, day, existing, today, id, now) {
 }
 
 // ---------- savings goals ----------
-// goal: { id, name, icon, target, targetDate, startDate, mode: 'kantong' | 'rekening',
-//         assetId, entries: [{ id, date, amount, note, auto }], auto?: { amount, day,
-//         startDate, lastGenerated, active }, done }
-// A kantong goal is money earmarked inside a savings account: its entries add
-// up to what it holds, and the account's balance must cover all its kantong.
-// A rekening goal owns a whole savings account: it holds that balance.
+// goal: { id, name, icon, target, targetDate, startDate, done,
+//         sources: [{ assetId, mode: 'kantong' | 'rekening' }],
+//         entries: [{ id, date, amount, note, auto, assetId }],
+//         auto?: { assetId, amount, day, startDate, lastGenerated, active } }
+// A goal saves in one or more places at once. A kantong is money earmarked
+// inside a savings account: the goal's entries for that account add up to
+// what it holds, and the account's balance must cover all its kantong. A
+// rekening is a whole asset given to the goal (a savings account's balance,
+// or the value of gold, shares or coins): all of it counts.
 
 export const GOAL_PRESETS = [
   { icon: '💍', name: 'Menikah' },
@@ -162,6 +165,24 @@ export const GOAL_PRESETS = [
   { icon: '🎯', name: '' },
 ];
 
+// Goals saved before 1.7 had one place: { mode, assetId }.
+export function migrateGoal(g) {
+  if (Array.isArray(g.sources)) return g;
+  const { mode, assetId, ...rest } = g;
+  return {
+    ...rest,
+    sources: assetId ? [{ assetId, mode: mode === 'rekening' ? 'rekening' : 'kantong' }] : [],
+    entries: (g.entries ?? []).map((e) => ({ ...e, assetId: e.assetId ?? assetId })),
+    auto: g.auto ? { ...g.auto, assetId: g.auto.assetId ?? assetId } : null,
+  };
+}
+
+export const kantongSources = (goal) => goal.sources.filter((s) => s.mode === 'kantong');
+
+export function kantongHeld(goal, assetId) {
+  return (goal.entries ?? []).filter((e) => e.assetId === assetId).reduce((s, e) => s + e.amount, 0);
+}
+
 const monthIndex = (iso) => Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7)) - 1;
 
 // 'YYYY-MM' -> the last day of that month.
@@ -170,9 +191,20 @@ export function endOfMonth(ym) {
   return clampDate(y, m, 31);
 }
 
-export function goalSaved(goal, assets) {
-  if (goal.mode === 'rekening') return Math.max(0, assets.find((a) => a.id === goal.assetId)?.balance ?? 0);
-  return (goal.entries ?? []).reduce((s, e) => s + e.amount, 0);
+const balanceOnly = (a) => a.balance || 0;
+
+// What each place holds for the goal. valueOf(asset) is what a rekening is
+// worth: a balance, or gold, shares and coins at today's price.
+export function goalParts(goal, assets, valueOf = balanceOnly) {
+  return goal.sources.map((s) => {
+    const asset = assets.find((a) => a.id === s.assetId) ?? null;
+    const amount = s.mode === 'rekening' ? (asset ? Math.max(0, valueOf(asset)) : 0) : kantongHeld(goal, s.assetId);
+    return { ...s, asset, amount };
+  });
+}
+
+export function goalSaved(goal, assets, valueOf = balanceOnly) {
+  return goalParts(goal, assets, valueOf).reduce((s, p) => s + p.amount, 0);
 }
 
 // Monthly deposits still possible before the target month ends (at least 1 while it has not passed).
@@ -187,8 +219,8 @@ const dayNumber = (iso) => {
 };
 const daysBetween = (a, b) => dayNumber(b) - dayNumber(a);
 
-export function goalPlan(goal, assets, today) {
-  const saved = goalSaved(goal, assets);
+export function goalPlan(goal, assets, today, valueOf = balanceOnly) {
+  const saved = goalSaved(goal, assets, valueOf);
   const remaining = Math.max(0, goal.target - saved);
   const pct = goal.target > 0 ? Math.min(1, saved / goal.target) : 0;
   const left = monthsLeft(today, goal.targetDate);
@@ -205,11 +237,11 @@ export function goalPlan(goal, assets, today) {
   return { saved, remaining, pct, monthsLeft: left, perMonth, expected, behindBy: Math.max(0, expected - saved), status };
 }
 
-// What the open kantong goals hold inside one savings account.
+// What the open goals hold as kantong inside one savings account.
 export function kantongTotal(assetId, goals, exceptGoalId = null) {
   return goals
-    .filter((g) => g.mode === 'kantong' && !g.done && g.assetId === assetId && g.id !== exceptGoalId)
-    .reduce((s, g) => s + goalSaved(g, []), 0);
+    .filter((g) => !g.done && g.id !== exceptGoalId && g.sources.some((s) => s.mode === 'kantong' && s.assetId === assetId))
+    .reduce((s, g) => s + kantongHeld(g, assetId), 0);
 }
 
 export function freeBalance(asset, goals, exceptGoalId = null) {
@@ -218,36 +250,39 @@ export function freeBalance(asset, goals, exceptGoalId = null) {
 
 // Auto deposit settings: a new one starts tomorrow, and moving its day never
 // deposits twice in a month that already had one (as with the admin fee).
-export function goalAutoSettings(old, amount, day, today) {
+export function goalAutoSettings(old, amount, day, today, assetId) {
   if (!(amount > 0)) return null;
   let startDate = old?.startDate ?? addDays(today, 1);
   if (old && old.day !== day && old.lastGenerated) {
     const nextMonth = `${addMonths(ymOf(old.lastGenerated), 1)}-01`;
     if (nextMonth > startDate) startDate = nextMonth;
   }
-  return { amount, day, startDate, lastGenerated: old?.lastGenerated ?? null, active: old?.active ?? true };
+  return { assetId, amount, day, startDate, lastGenerated: old?.lastGenerated ?? null, active: old?.active ?? true };
 }
 
-// Records a kantong goal's due auto deposits, each capped by what the goal
-// still needs and by the account's free balance. Returns the updated goal and
-// how many deposits were recorded or cut short.
-export function applyGoalAuto(goal, asset, goals, today, newId) {
+// Records a goal's due auto deposits into its kantong, each capped by what the
+// goal still needs and by the account's free balance. Returns the updated goal
+// and how many deposits were recorded or cut short.
+export function applyGoalAuto(goal, assets, goals, today, newId, valueOf = balanceOnly) {
   const a = goal.auto;
-  if (goal.mode !== 'kantong' || goal.done || !a?.active || !(a.amount > 0)) return { goal, added: 0, short: 0 };
+  const none = { goal, added: 0, short: 0 };
+  if (goal.done || !a?.active || !(a.amount > 0)) return none;
+  if (!goal.sources.some((s) => s.mode === 'kantong' && s.assetId === a.assetId)) return none;
   const due = occurrences({ freq: 'monthly', day: a.day, startDate: a.startDate }, a.lastGenerated, today);
-  if (!due.length) return { goal, added: 0, short: 0 };
+  if (!due.length) return none;
+  const asset = assets.find((x) => x.id === a.assetId);
   const entries = [...(goal.entries ?? [])];
   let added = 0;
   let short = 0;
   for (const date of due) {
     const g = { ...goal, entries };
-    const need = goal.target - goalSaved(g, []);
+    const need = goal.target - goalSaved(g, assets, valueOf);
     const free = asset ? freeBalance(asset, goals.map((x) => (x.id === goal.id ? g : x))) : 0;
     const amount = Math.min(a.amount, need, free);
     if (need <= 0) break;
     if (amount < a.amount) short += 1;
     if (amount > 0) {
-      entries.push({ id: newId(), date, amount, note: 'Setoran otomatis', auto: true });
+      entries.push({ id: newId(), date, amount, note: 'Setoran otomatis', auto: true, assetId: a.assetId });
       added += 1;
     }
   }
@@ -264,19 +299,119 @@ export function avgMonthlySurplus(transactions, today, n = 3) {
 }
 
 // ---------- transactions and balances ----------
+// tx: { id, kind: 'income' | 'expense', amount, category, date, note, assetId }
+//  or { id, kind: 'transfer', amount, fee, date, note, fromId, toId, tradeId? }
+// A transfer moves money between the user's own places: amount arrives at
+// toId, and the source also pays the fee. Only the fee is spending.
 
+export function txDeltas(tx) {
+  const out = {};
+  const add = (id, d) => { if (id && d) out[id] = (out[id] ?? 0) + d; };
+  if (tx.kind === 'transfer') {
+    add(tx.fromId, -(tx.amount + (tx.fee || 0)));
+    add(tx.toId, tx.amount);
+  } else {
+    add(tx.assetId, tx.kind === 'income' ? tx.amount : -tx.amount);
+  }
+  return out;
+}
+
+// What a transaction does to the month's money: income adds, spending takes,
+// a transfer takes only its fee.
 export function txEffect(tx) {
+  if (tx.kind === 'transfer') return -(tx.fee || 0);
   return tx.kind === 'income' ? tx.amount : -tx.amount;
 }
 
-// How saving newTx in place of oldTx changes linked savings balances:
-// { assetId: delta }. Either side may be null (create / delete).
+// How saving newTx in place of oldTx changes the balances of the places it
+// names: { assetId: delta }. Either side may be null (create / delete).
 export function balanceChanges(oldTx, newTx) {
   const out = {};
-  if (oldTx?.assetId) out[oldTx.assetId] = (out[oldTx.assetId] ?? 0) - txEffect(oldTx);
-  if (newTx?.assetId) out[newTx.assetId] = (out[newTx.assetId] ?? 0) + txEffect(newTx);
+  for (const [k, v] of Object.entries(oldTx ? txDeltas(oldTx) : {})) out[k] = (out[k] ?? 0) - v;
+  for (const [k, v] of Object.entries(newTx ? txDeltas(newTx) : {})) out[k] = (out[k] ?? 0) + v;
   for (const k of Object.keys(out)) if (out[k] === 0) delete out[k];
   return out;
+}
+
+// ---------- gold, shares and coins: bought and sold over time ----------
+// asset.trades: [{ id, date, kind: 'buy' | 'sell', qty, price, total, note, txId }]
+// qty is in the asset's unit (grams, lots, coins), price per gram, per share
+// or per coin, total the Rupiah paid or received (null when not known).
+
+export const HOLDING_TYPES = ['emas', 'saham', 'kripto'];
+export const isHolding = (a) => HOLDING_TYPES.includes(typeof a === 'string' ? a : a?.type);
+export const UNITS = {
+  emas: { qty: 'gram', price: 'gram', mult: 1, frac: 4 },
+  saham: { qty: 'lot', price: 'lembar', mult: 100, frac: 0 },
+  kripto: { qty: 'koin', price: 'koin', mult: 1, frac: 8 },
+};
+export const unitMult = (type) => UNITS[type]?.mult ?? 1;
+const round8 = (n) => Math.round(n * 1e8) / 1e8;
+
+// Holdings saved before 1.7 had a quantity and a cost: they become one purchase.
+export function migrateHolding(a) {
+  if (!isHolding(a) || Array.isArray(a.trades)) return a;
+  const qty = a.type === 'emas' ? a.grams : a.type === 'saham' ? a.lots : a.amount;
+  const m = unitMult(a.type);
+  let total = null;
+  if (a.type === 'saham') total = a.avgPrice > 0 && qty > 0 ? Math.round(a.avgPrice * qty * m) : null;
+  else if (a.cost > 0) total = a.cost;
+  const { grams, lots, amount, cost, avgPrice, ...rest } = a;
+  const trades = qty > 0 ? [{
+    id: `${a.id}-awal`, date: toISODate(new Date(a.createdAt ?? Date.now())), kind: 'buy', qty,
+    price: total != null ? total / (qty * m) : null, total, note: 'Saldo awal', txId: null,
+  }] : [];
+  return { ...rest, trades };
+}
+
+export function sortTrades(trades) {
+  return [...trades].sort((a, b) => a.date.localeCompare(b.date) || (a.kind === b.kind ? 0 : a.kind === 'buy' ? -1 : 1) || (a.createdAt ?? 0) - (b.createdAt ?? 0));
+}
+
+// Walks the trades in date order: what is held, what it cost (average cost:
+// a sale takes its share of the cost along), the profit taken by sales, and
+// whether a sale ever sold more than was held.
+export function holding(a) {
+  const trades = Array.isArray(a.trades) ? a.trades : migrateHolding({ id: 'x', ...a }).trades ?? [];
+  const m = unitMult(a.type);
+  let qty = 0;
+  let cost = 0;
+  let known = true;
+  let realized = 0;
+  let short = false;
+  for (const t of sortTrades(trades)) {
+    if (t.kind === 'buy') {
+      qty = round8(qty + t.qty);
+      if (t.total == null) known = false; else cost += t.total;
+    } else {
+      if (t.qty > qty + 1e-9) short = true;
+      const part = Math.min(t.qty, qty);
+      const avg = qty > 0 ? cost / qty : 0;
+      if (known && t.total != null) realized += t.total - avg * part;
+      cost -= avg * part;
+      qty = round8(qty - part);
+    }
+    if (qty <= 0) { qty = 0; cost = 0; known = true; }
+  }
+  return { qty, cost: known ? cost : null, avgPrice: known && qty > 0 ? cost / (qty * m) : null, realized, short, count: trades.length };
+}
+
+// Two of quantity, unit price and total are enough: the third follows.
+// Shares come in whole lots. Returns null when it cannot be worked out.
+export function solveTrade(type, qty, price, total) {
+  const m = unitMult(type);
+  const ok = (n) => Number.isFinite(n) && n > 0;
+  if (ok(qty) && ok(price) && ok(total)) return { qty, price, total };
+  if (ok(qty) && ok(price)) return { qty, price, total: Math.round(qty * m * price) };
+  if (ok(qty) && ok(total)) return { qty, price: total / (qty * m), total };
+  if (ok(price) && ok(total)) {
+    const raw = total / (m * price);
+    if (type === 'saham' && Math.abs(raw - Math.round(raw)) > 1e-9) return null;
+    const q = Number(raw.toFixed(UNITS[type]?.frac ?? 8));
+    if (!(q > 0)) return null;
+    return { qty: q, price, total };
+  }
+  return null;
 }
 
 // ---------- valuation ----------
@@ -292,41 +427,33 @@ export function goldPerGram(asset, prices, premiumPct = 0) {
 export function unitPrice(asset, prices, premiumPct = 0) {
   switch (asset.type) {
     case 'emas': return goldPerGram(asset, prices, premiumPct);
-    case 'saham': return asset.price || asset.avgPrice || 0;
+    case 'saham': return asset.price || holding(asset).avgPrice || 0;
     case 'kripto': return prices?.crypto?.[asset.coinId]?.idr ?? asset.lastPrice ?? 0;
     default: return null;
   }
 }
 
+// Grams, shares (not lots) or coins held.
 export function quantity(asset) {
-  switch (asset.type) {
-    case 'emas': return asset.grams || 0;
-    case 'saham': return (asset.lots || 0) * 100;
-    case 'kripto': return asset.amount || 0;
-    default: return null;
-  }
+  return isHolding(asset) ? holding(asset).qty * unitMult(asset.type) : null;
 }
 
 export function assetValue(asset, prices, premiumPct = 0) {
-  switch (asset.type) {
-    case 'tabungan': return asset.balance || 0;
-    case 'emas':
-    case 'saham':
-    case 'kripto': return quantity(asset) * unitPrice(asset, prices, premiumPct);
-    default: return asset.value || 0;
-  }
+  if (asset.type === 'tabungan') return asset.balance || 0;
+  if (isHolding(asset)) return quantity(asset) * unitPrice(asset, prices, premiumPct);
+  return asset.value || 0;
 }
 
-// What was paid for the asset, when known.
+// What the holding still held cost, when known.
 export function assetCost(asset) {
-  if (asset.type === 'saham') return asset.avgPrice > 0 ? quantity(asset) * asset.avgPrice : null;
-  if (asset.type === 'emas' || asset.type === 'kripto') return asset.cost > 0 ? asset.cost : null;
-  return null;
+  if (!isHolding(asset)) return null;
+  const h = holding(asset);
+  return h.qty > 0 && h.cost != null && h.cost > 0 ? h.cost : null;
 }
 
 export function netWorth(assets, prices, premiumPct = 0) {
-  const sums = new Map();
   let total = 0;
+  const sums = new Map();
   for (const a of assets) {
     const v = assetValue(a, prices, premiumPct);
     total += v;
@@ -337,21 +464,38 @@ export function netWorth(assets, prices, premiumPct = 0) {
 }
 
 // ---------- summaries ----------
+// Transfers are not income or spending; their fees are spending.
 
 export function monthSummary(transactions, ym) {
   let income = 0;
   let expense = 0;
   const cats = new Map();
+  const spend = (category, amount) => {
+    expense += amount;
+    cats.set(category, (cats.get(category) ?? 0) + amount);
+  };
   for (const t of transactions) {
     if (!t.date.startsWith(ym)) continue;
     if (t.kind === 'income') income += t.amount;
-    else {
-      expense += t.amount;
-      cats.set(t.category, (cats.get(t.category) ?? 0) + t.amount);
-    }
+    else if (t.kind === 'transfer') { if (t.fee > 0) spend(ADMIN_CATEGORY, t.fee); }
+    else spend(t.category, t.amount);
   }
   const byCategory = [...cats].map(([category, amount]) => ({ category, amount })).sort((a, b) => b.amount - a.amount);
   return { income, expense, net: income - expense, byCategory };
+}
+
+// The greeting over the month's money, with a cat that smiles while plenty is
+// left and panics as spending nears income.
+export function moneyMood(income, expense, name = '') {
+  const who = name ? `uang ${name}` : 'uangku';
+  const Who = who[0].toUpperCase() + who.slice(1);
+  const net = income - expense;
+  if (!income && !expense) return { level: 'empty', cat: '🐱', title: `${Who} bulan ini`, sub: 'Belum ada catatan. Yuk mulai catat pemasukan dan pengeluaran!' };
+  if (net < 0) return { level: 'minus', cat: '😿', title: `Yah, ${who} sudah minus`, sub: 'Pengeluaran sudah melebihi pemasukan. Rem dulu belanjanya, ya.' };
+  const left = income ? net / income : 0;
+  if (left < 0.25) return { level: 'low', cat: '🙀', title: `Awas, ${who} tinggal`, sub: 'Pengeluaran hampir menyamai pemasukan. Hemat dulu sampai gajian!' };
+  if (left < 0.5) return { level: 'ok', cat: '😺', title: `${Who} tersisa`, sub: 'Masih aman. Tetap bijak belanja, ya.' };
+  return { level: 'good', cat: '😸', title: `Asyik, ${who} masih tersisa`, sub: 'Mantap, pengeluaran masih terkendali!' };
 }
 
 export function monthlySeries(transactions, endYm, n) {

@@ -2,17 +2,20 @@
 
 Duplikat terpisah dari [Uangku](https://github.com/wakhidafifi/keuangan), dipakai di https://wakhidafifi.github.io/uangku-2/. Data, tema, cache dan pengaturannya terpisah dari Uangku walaupun keduanya berada di wakhidafifi.github.io: database `uangku-2`, cache `uangku-2-…`, dan kunci `uangku-2-theme` serta `uangku-2-privacy`. Backup dari Uangku bisa dipulihkan di sini, begitu pula sebaliknya.
 
-Aplikasi untuk mencatat aset (tabungan, emas, saham, kripto, lainnya), penghasilan dan pengeluaran rutin, serta pengeluaran harian. Bentuknya PWA, yaitu aplikasi web yang dipasang ke layar utama HP. Aplikasi ini bisa dipakai tanpa internet.
+Aplikasi untuk mencatat pemasukan dan pengeluaran bulanan, penghasilan dan tagihan rutin, serta aset (tabungan dan dompet digital, emas, saham, kripto, lainnya). Bentuknya PWA, yaitu aplikasi web yang dipasang ke layar utama HP. Aplikasi ini bisa dipakai tanpa internet.
 
+- **Beranda fokus ke bulan ini:** angka besar **Uangku** adalah sisa pemasukan dikurangi pengeluaran bulan berjalan, dengan pemasukan (hijau) dan pengeluaran (merah) di bawahnya. Sapaannya memakai nama Anda (ditanyakan saat pertama dibuka, bisa diubah di **Lainnya**), dengan kucing yang tersenyum selama uang masih banyak dan panik saat pengeluaran mendekati pemasukan. Kekayaan bersih ada di tab **Aset**.
+- **Pindah uang:** di form Catat pilih **Pindah**, misalnya BSI → OVO, Mandiri → Tunai, atau BSI → Emas. Saldo asal berkurang dan tujuan bertambah; biaya transfer opsional dicatat sebagai pengeluaran. Pindah uang tidak dihitung sebagai pemasukan atau pengeluaran.
+- **Emas, saham dan kripto dengan riwayat beli/jual:** setiap pembelian dicatat dengan jumlah dan harganya, dan harga rata-rata dihitung ulang otomatis. Nilai sekarang memakai harga otomatis atau harga manual (harga jual hari ini), lengkap dengan untung/rugi. Pembelian bisa langsung dipotong dari rekening.
 - **Data hanya di HP.** Semua tersimpan di IndexedDB browser dan tidak dikirim ke server mana pun.
 - **Harga otomatis:** emas dan kripto diambil dari CoinGecko saat ada internet. Yang dikirim hanya nama koin, misalnya `bitcoin`. Harga emas diambil dari Tether Gold (XAUT, 1 token = 1 troy ounce emas) lalu dihitung per gram dalam Rupiah. Selisih harga untuk emas batangan bisa diatur di **Lainnya**.
 - **Potongan admin bank:** isi potongan per bulan dan tanggalnya di tiap tabungan. Potongan tercatat otomatis sebagai pengeluaran *Biaya Admin Bank* dan mengurangi saldo, mulai sehari setelah diisi. Potongan ini juga tampil di menu Rutin.
-- **Target tabungan** (menu **Target**): menikah, DP rumah, mobil, motor, umrah, dan lain-lain. Setiap target punya jumlah, bulan target, progres, kebutuhan per bulan, status sesuai jadwal atau tertinggal, serta setoran otomatis bulanan bila mau. Uangnya bisa disimpan sebagai **kantong** di dalam tabungan yang ada (disisihkan saja, total kantong tidak boleh melebihi saldo) atau di **rekening khusus** (progres mengikuti saldo rekening itu).
+- **Target tabungan** (menu **Target**): menikah, DP rumah, mobil, motor, umrah, dan lain-lain. Setiap target punya jumlah, bulan target, progres, kebutuhan per bulan, status sesuai jadwal atau tertinggal, serta setoran otomatis bulanan bila mau. Satu target bisa memakai **beberapa tempat sekaligus**, misalnya rekening khusus menikah ditambah tabungan emas menikah. Tiap tempat dihitung **seluruhnya** (saldo rekening, atau nilai emas/saham/kripto dengan harga sekarang) atau sebagai **kantong** di dalam tabungan yang ada (disisihkan saja, total kantong tidak boleh melebihi saldo).
 - **Sembunyikan nominal:** tombol mata di kanan atas mengubah semua nominal Rupiah menjadi Rp •••••, termasuk di grafik dan detail. Pilihan ini diingat, dan ekspor Excel tetap berisi angka lengkap.
 - **Harga saham diisi manual.** Sumber harga saham IDX yang gratis (Yahoo, Stooq) tidak mengizinkan diakses langsung dari browser.
-- **Ekspor Excel** (.xlsx) dengan sheet Ringkasan, Aset, Transaksi, Bulanan, Per Kategori, Rutin dan Riwayat Kekayaan.
+- **Ekspor Excel** (.xlsx) dengan sheet Ringkasan, Aset, Transaksi, Beli & Jual, Bulanan, Per Kategori, Rutin, Target, Setoran Target dan Riwayat Kekayaan.
 - **Backup dan pulihkan** lewat file .json.
-- **5 tema warna** (Hijau, Ungu, Biru, Emas, Grafit) di **Lainnya → Tema**, masing-masing dengan mode terang dan gelap yang mengikuti pengaturan HP.
+- **5 tema warna** di **Lainnya → Tema**: Netral (bawaan: abu-abu saat mode terang, putih saat mode gelap), Hijau, Ungu, Biru dan Emas. Terang atau gelapnya mengikuti pengaturan HP.
 
 ## Memasang di HP
 

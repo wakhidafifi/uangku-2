@@ -102,10 +102,58 @@ export function saveTransaction(tx) {
   });
 }
 
+// Deletes a transaction; a purchase or sale of gold, shares or coins it paid
+// for goes with it.
 export function deleteTransaction(id) {
   return run(['transactions', 'assets'], async (s) => {
     const old = await wait(s.transactions.get(id));
-    if (old) await applyTx(s, old, null, Date.now());
+    if (!old) return;
+    if (old.tradeId) await removeTrade(s, old.holdingId, old.tradeId, Date.now());
+    await applyTx(s, old, null, Date.now());
+  });
+}
+
+async function removeTrade(stores, assetId, tradeId, now) {
+  const asset = assetId ? await wait(stores.assets.get(assetId)) : null;
+  if (!asset?.trades) return;
+  asset.trades = asset.trades.filter((t) => t.id !== tradeId);
+  asset.updatedAt = now;
+  await wait(stores.assets.put(asset));
+}
+
+// Saves a transfer and the trade it pays for, together:
+//   asset:    a new holding to create first (with its trades), or null
+//   putTrade: { assetId, trade } to add or replace in a holding
+//   dropTrade: { assetId, tradeId } to take out of a holding (it moved or went)
+//   oldTxId:  the transfer this replaces, or null
+//   tx:       the transfer to keep, or null for none (a trade paid from outside the app)
+export function commitTransfer({ asset = null, putTrade = null, dropTrade = null, oldTxId = null, tx = null }) {
+  return run(['transactions', 'assets'], async (s) => {
+    const now = Date.now();
+    if (asset) await wait(s.assets.put(asset));
+    if (dropTrade) await removeTrade(s, dropTrade.assetId, dropTrade.tradeId, now);
+    if (putTrade) {
+      const h = await wait(s.assets.get(putTrade.assetId));
+      if (!h) throw new Error('Aset tidak ditemukan');
+      const trades = (h.trades ?? []).filter((t) => t.id !== putTrade.trade.id);
+      h.trades = [...trades, putTrade.trade];
+      h.updatedAt = now;
+      await wait(s.assets.put(h));
+    }
+    const old = oldTxId ? (await wait(s.transactions.get(oldTxId))) ?? null : null;
+    if (old && tx && old.id !== tx.id) {
+      await applyTx(s, old, null, now);
+      await applyTx(s, null, tx, now);
+    } else if (old || tx) {
+      await applyTx(s, old, tx, now);
+    }
+  });
+}
+
+// Writes rows moved to a newer shape (goals and holdings of 1.7).
+export function putMany(store, rows) {
+  return run([store], async (s) => {
+    for (const r of rows) await wait(s[store].put(r));
   });
 }
 

@@ -1,18 +1,18 @@
 :root {
   color-scheme: light;
-  --bg: #f3f6f4;
+  --bg: #f4f4f5;
   --surface: #ffffff;
-  --surface-2: #e9efec;
-  --border: #dbe3df;
+  --surface-2: #e9e9eb;
+  --border: #dcdcdf;
   --text: #191919;
-  --text-2: #5f6763;
-  --brand: #0d6b52;
+  --text-2: #5f6368;
+  --brand: #464b53;
   --brand-ink: #ffffff;
   --pos: #006c10;
   --neg: #c4302f;
   --series-1: #257de0;
   --series-2: #f47230;
-  --grid: #e3e8e5;
+  --grid: #e5e5e8;
   --radius: 16px;
   --tabbar-h: 64px;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -22,36 +22,36 @@
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --bg: #101513;
-    --surface: #191f1c;
-    --surface-2: #232b27;
-    --border: #2c3531;
+    --bg: #111214;
+    --surface: #1a1b1e;
+    --surface-2: #242528;
+    --border: #303236;
     --text: #efefef;
-    --text-2: #9ca5a0;
-    --brand: #3fbf93;
-    --brand-ink: #06231a;
+    --text-2: #a0a3a8;
+    --brand: #f2f3f5;
+    --brand-ink: #15181c;
     --pos: #3ccf55;
     --neg: #f06a6b;
     --series-1: #338ced;
     --series-2: #e76624;
-    --grid: #2a322e;
+    --grid: #2a2b2f;
   }
 }
 
-/* ---------- colour themes (Hijau is the default above) ----------
+/* ---------- colour themes (Netral is the default above) ----------
    Each sets the brand and the tinted neutrals, light then dark. Brand text
    on brand stays at 4.5:1 or more. Chart colours stay the same in every theme. */
 
+html[data-theme="hijau"] { --bg: #f3f6f4; --surface: #ffffff; --surface-2: #e9efec; --border: #dbe3df; --grid: #e3e8e5; --text-2: #5f6763; --brand: #0d6b52; --brand-ink: #ffffff; }
 html[data-theme="ungu"] { --bg: #f5f3fa; --surface: #ffffff; --surface-2: #ece8f6; --border: #ddd7ec; --grid: #e6e2f0; --brand: #6b3fc8; --brand-ink: #ffffff; }
 html[data-theme="biru"] { --bg: #f2f5fa; --surface: #ffffff; --surface-2: #e6edf7; --border: #d6e0ee; --grid: #e1e7f0; --brand: #1f5fbf; --brand-ink: #ffffff; }
 html[data-theme="emas"] { --bg: #faf6ef; --surface: #ffffff; --surface-2: #f3ebdd; --border: #e6dcc9; --grid: #ece5d8; --brand: #9a5a00; --brand-ink: #ffffff; }
-html[data-theme="grafit"] { --bg: #f4f4f5; --surface: #ffffff; --surface-2: #e9e9eb; --border: #dcdcdf; --grid: #e5e5e8; --brand: #2f3640; --brand-ink: #ffffff; }
 
 @media (prefers-color-scheme: dark) {
+  html[data-theme="hijau"] { --bg: #101513; --surface: #191f1c; --surface-2: #232b27; --border: #2c3531; --grid: #2a322e; --text-2: #9ca5a0; --brand: #3fbf93; --brand-ink: #06231a; }
   html[data-theme="ungu"] { --bg: #121018; --surface: #1b1822; --surface-2: #25212e; --border: #322c3d; --grid: #2c2736; --brand: #b79cff; --brand-ink: #1d0f3d; }
   html[data-theme="biru"] { --bg: #0e1218; --surface: #171c24; --surface-2: #212834; --border: #2b3442; --grid: #262e3a; --brand: #7cb1ff; --brand-ink: #071a38; }
   html[data-theme="emas"] { --bg: #15120d; --surface: #1e1a14; --surface-2: #29241b; --border: #372f23; --grid: #2f2920; --brand: #f2b740; --brand-ink: #2a1a00; }
-  html[data-theme="grafit"] { --bg: #111214; --surface: #1a1b1e; --surface-2: #242528; --border: #303236; --grid: #2a2b2f; --brand: #d7dce2; --brand-ink: #15181c; }
 }
 
 * { box-sizing: border-box; }
@@ -325,3 +325,62 @@ button.icon { min-height: 32px; width: 32px; padding: 0; border: 0; background: 
 
 /* Value axis labels would give the amounts away. */
 body.privacy .chart .ytick { visibility: hidden; }
+
+/* ---------- Beranda: the month's money, with a cat ---------- */
+
+.money { background: var(--surface); border-radius: 22px; padding: 18px 18px 16px; margin-bottom: 12px; }
+.money-head { display: flex; align-items: center; gap: 12px; }
+.money-head .cat { font-size: 2.6rem; line-height: 1; flex: none; display: inline-block; transform-origin: 50% 90%; animation: cat-pop .5s ease-out; }
+.money-label { margin: 0; font-size: 1.02rem; font-weight: 600; color: var(--text); }
+.money-value { margin: 10px 0 2px; font-size: 2.35rem; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.1; overflow-wrap: anywhere; }
+.money-sub { margin: 2px 0 0; color: var(--text-2); font-size: .88rem; }
+.money-meter { height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; margin: 14px 0 4px; }
+.money-meter > div { height: 100%; border-radius: 99px; background: var(--pos); min-width: 2px; transition: width .4s ease; }
+.mood-ok .money-meter > div { background: #c98a00; }
+.mood-low .money-meter > div, .mood-minus .money-meter > div { background: var(--neg); }
+.money-used { margin: 0; font-size: .78rem; color: var(--text-2); }
+.money-split { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.money-split > div { background: var(--surface-2); border-radius: 14px; padding: 10px 12px; min-width: 0; }
+.money-split span { display: block; font-size: .8rem; color: var(--text-2); }
+.money-split strong { display: block; font-size: 1.02rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.mood-low .cat, .mood-minus .cat { animation: cat-pop .5s ease-out, cat-panic 1.6s ease-in-out .5s infinite; }
+@keyframes cat-pop { from { transform: scale(.4) rotate(-12deg); opacity: 0; } 70% { transform: scale(1.12); } }
+@keyframes cat-panic { 0%, 70%, 100% { transform: rotate(0); } 75% { transform: rotate(-9deg); } 80% { transform: rotate(9deg); } 85% { transform: rotate(-6deg); } 90% { transform: rotate(6deg); } }
+@media (prefers-reduced-motion: reduce) { .money-head .cat { animation: none !important; } }
+.tile strong.pos, .tile strong.neg { font-weight: 700; }
+
+/* ---------- transfers, holdings ---------- */
+
+.rows li > span.transfer { color: var(--text-2); }
+.segmented button { padding: 0 6px; }
+fieldset.box { border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px 2px; }
+fieldset.box > legend { padding: 0 4px; }
+.goal-nums.big strong { font-size: 1.5rem; }
+.goal-nums.big { align-items: baseline; }
+
+/* ---------- goals saved in several places ---------- */
+
+.src-list { display: grid; gap: 6px; }
+.src-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 12px; }
+.src-row.inactive { opacity: .55; }
+.src-check { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; cursor: pointer; }
+.src-check input { width: 22px; height: 22px; min-height: 0; flex: none; accent-color: var(--brand); }
+.src-check span { min-width: 0; }
+.src-check strong { display: block; font-size: .92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.src-check small { display: block; font-size: .76rem; color: var(--text-2); }
+.src-mode { width: auto; flex: none; min-height: 40px; padding: 6px 8px; font-size: .85rem; }
+span.src-mode { padding: 0 6px; }
+.auto-box { margin: 4px 0 6px; }
+.auto-box summary { cursor: pointer; font-weight: 600; font-size: .92rem; padding: 8px 0; }
+.rows.parts li { cursor: default; }
+
+/* ---------- name and profile ---------- */
+
+.profile { display: flex; align-items: center; gap: 12px; }
+.profile > div { flex: 1; min-width: 0; }
+.profile strong { display: block; }
+.profile small { display: block; font-size: .8rem; }
+.avatar { width: 46px; height: 46px; border-radius: 50%; background: var(--brand); color: var(--brand-ink); display: grid; place-items: center; font-weight: 700; font-size: 1.2rem; flex: none; }
+.welcome-cat { font-size: 3rem; margin: 0; text-align: center; animation: cat-pop .5s ease-out; }
+#tf-trade input, fieldset.box input[name="qty"] { font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.toolbar button { padding: 0 14px; white-space: nowrap; }

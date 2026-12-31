@@ -384,3 +384,17 @@ span.src-mode { padding: 0 6px; }
 .welcome-cat { font-size: 3rem; margin: 0; text-align: center; animation: cat-pop .5s ease-out; }
 #tf-trade input, fieldset.box input[name="qty"] { font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .toolbar button { padding: 0 14px; white-space: nowrap; }
+
+/* Ke mana uangmu pergi */
+.spend-total { display: grid; gap: 2px; margin: 4px 0 8px; }
+.spend-total span { color: var(--text-2); font-size: .85rem; }
+.spend-total strong { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.spend-top { margin: 0 0 14px; font-size: .92rem; }
+.barlist.rank li[data-action] { cursor: pointer; border-radius: 10px; margin: -4px -6px; padding: 4px 6px; }
+.barlist.rank li[data-action]:active { background: var(--surface-2); }
+.rank-n { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: 8px; border-radius: 50%; background: var(--surface-2); font-size: .72rem; font-weight: 600; }
+.bl-change { display: block; margin-top: 3px; font-size: .75rem; color: var(--text-2); }
+.small { font-size: .8rem; }
+.card h3, #sheet-body h3 { font-size: .95rem; margin: 18px 0 8px; }
+.bl-change.up { color: var(--neg); }
+.bl-change.down { color: var(--pos); }

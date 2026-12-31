@@ -2,9 +2,9 @@ import * as db from './db.js';
 import * as L from './logic.js';
 import { fetchPrices, searchCoins, POPULAR_COINS } from './prices.js';
 import { buildXlsx } from './xlsx.js';
-import { barList, monthlyBars, trendLine, installChartHandlers } from './charts.js';
+import { barList, rankList, seriesBars, monthlyBars, trendLine, installChartHandlers } from './charts.js';
 
-export const APP_VERSION = '1.7.2';
+export const APP_VERSION = '1.7.3';
 const PRICE_MAX_AGE = 15 * 60 * 1000;
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -20,6 +20,7 @@ const state = {
   settings: {},
   month: L.ymOf(L.todayISO()),
   txFilter: 'all',
+  spendMonths: 1,
   txSearch: '',
   pricesBusy: false,
 };
@@ -293,9 +294,7 @@ function viewHome() {
       <li data-action="edit-rule" data-id="${r.id}"><div><strong>${esc(r.name)}</strong><small>${L.fmtDate(next)} · ${esc(L.scheduleText(r))}</small></div>
       <span class="${r.kind === 'income' ? 'pos' : 'neg'}">${r.kind === 'income' ? '+' : '−'}${L.fmtIDR(r.amount)}</span></li>`).join('')}</ul></section>` : ''}
 
-    <section class="card"><h2>Pengeluaran ${L.fmtMonth(ym)}</h2>
-      ${sum.byCategory.length ? barList(sum.byCategory.map((c) => ({ label: c.category, value: c.amount })), '--series-2') : '<p class="muted">Belum ada pengeluaran di bulan ini.</p>'}
-    </section>
+    ${spendCard(ym)}
 
     <section class="card"><h2>6 bulan terakhir</h2>
       ${state.transactions.length ? monthlyBars(series) : '<p class="muted">Grafik muncul setelah ada transaksi.</p>'}
@@ -304,6 +303,77 @@ function viewHome() {
     <section class="card"><h2>Transaksi terakhir</h2>
       ${recent.length ? `<ul class="rows">${recent.map((t) => txRow(t)).join('')}</ul><a class="more" href="#transaksi">Lihat semua</a>` : emptyState('Belum ada transaksi.', 'add-tx', 'Catat pengeluaran')}
     </section>`;
+}
+
+const SPEND_RANGES = [[1, '1 bulan'], [3, '3 bulan'], [6, '6 bulan'], [12, '1 tahun']];
+
+function periodText(b) {
+  return b.months === 1 ? L.fmtMonth(b.endYm) : `${L.fmtMonthShort(b.startYm)} – ${L.fmtMonthShort(b.endYm)}`;
+}
+
+function changeText(now, before, unit) {
+  const c = L.changeVs(now, before);
+  if (!c) return null;
+  if (c.dir === 'same') return { dir: 'same', text: `sama dengan ${unit}` };
+  return { dir: c.dir, text: `${c.dir === 'up' ? '▲ naik' : '▼ turun'} ${Math.abs(c.pct)}% dari ${unit}` };
+}
+
+// Where the money went: categories ranked by spending over the chosen period
+// (ending at the month shown), each against the same-length period before.
+function spendCard(ym) {
+  const b = L.spendBreakdown(state.transactions, ym, state.spendMonths);
+  const unit = b.months === 1 ? 'bulan lalu' : `${b.months} bulan sebelumnya`;
+  const top = b.byCategory[0];
+  const shown = b.byCategory.slice(0, 7);
+  const rest = b.byCategory.slice(7);
+  const items = shown.map((c) => ({ key: c.category, label: c.category, value: c.amount, share: c.share, action: 'spend-cat', change: changeText(c.amount, c.prev, unit) }));
+  if (rest.length) {
+    const v = rest.reduce((x, c) => x + c.amount, 0);
+    items.push({ key: '', label: `${rest.length} kategori lainnya`, value: v, share: b.total ? v / b.total : 0 });
+  }
+  const totalChange = changeText(b.total, b.prevTotal, unit);
+  return `<section class="card spend">
+      <h2>Ke mana uangmu pergi?</h2>
+      <div class="segmented" role="group" aria-label="Periode">
+        ${SPEND_RANGES.map(([n, label]) => `<button data-action="spend-range" data-months="${n}" aria-pressed="${state.spendMonths === n}">${label}</button>`).join('')}
+      </div>
+      ${b.total ? `
+        <p class="spend-total"><span>Total pengeluaran ${esc(periodText(b))}</span><strong class="neg">${L.fmtIDR(b.total)}</strong>
+          ${totalChange ? `<small class="bl-change ${totalChange.dir}">${totalChange.text}</small>` : ''}</p>
+        <p class="spend-top">Paling banyak untuk <strong>${esc(top.category)}</strong>, ${Math.round(top.share * 100)}% dari semua pengeluaran.</p>
+        ${rankList(items, '--series-2')}
+        <p class="muted small">Ketuk kategori untuk melihat rinciannya.</p>
+        ${b.largest.length ? `<h3>Pengeluaran terbesar</h3><ul class="rows">${b.largest.map((t) => txRow(t)).join('')}</ul>` : ''}`
+        : `<p class="muted">Belum ada pengeluaran ${b.months === 1 ? `di ${L.fmtMonth(ym)}` : `dalam ${b.months} bulan sampai ${L.fmtMonth(ym)}`}.</p>`}
+    </section>`;
+}
+
+// One category: its trend over 6 months and its spending in the period.
+function spendCategoryDetail(category) {
+  const ym = state.month;
+  const b = L.spendBreakdown(state.transactions, ym, state.spendMonths);
+  const c = b.byCategory.find((x) => x.category === category);
+  const start = b.startYm;
+  const list = state.transactions.filter((t) => {
+    const m = L.ymOf(t.date);
+    if (m < start || m > ym) return false;
+    if (t.kind === 'expense') return t.category === category;
+    return category === L.ADMIN_CATEGORY && t.kind === 'transfer' && t.fee > 0;
+  }).sort((x, y) => (y.kind === 'transfer' ? y.fee : y.amount) - (x.kind === 'transfer' ? x.fee : x.amount) || y.date.localeCompare(x.date));
+  const months = Math.max(6, b.months);
+  const series = L.categorySeries(state.transactions, category, ym, months);
+  const avg = series.reduce((x, s) => x + s.value, 0) / series.length;
+  const unit = b.months === 1 ? 'bulan lalu' : `${b.months} bulan sebelumnya`;
+  const ch = c ? changeText(c.amount, c.prev, unit) : null;
+  return `<div class="sheet-pad"><h2>${esc(category)}</h2>
+    <p class="spend-total"><span>${esc(periodText(b))}</span><strong class="neg">${L.fmtIDR(c?.amount ?? 0)}</strong>
+      ${ch ? `<small class="bl-change ${ch.dir}">${ch.text}</small>` : ''}</p>
+    <p class="muted small">${c ? `${Math.round(c.share * 100)}% dari semua pengeluaran · ` : ''}${list.length} transaksi · rata-rata ${L.fmtIDR(Math.round(avg))}/bulan dalam ${months} bulan terakhir</p>
+    <h3>Per bulan</h3>
+    ${seriesBars(series, '--series-2', category)}
+    <h3>Transaksi, terbesar dulu</h3>
+    ${list.length ? `<ul class="rows">${list.map((t) => txRow(t)).join('')}</ul>` : '<p class="muted">Tidak ada transaksi.</p>'}
+    <div class="actions"><span class="spacer"></span><button type="button" data-action="close-sheet">Tutup</button></div></div>`;
 }
 
 function byDateDesc(a, b) {
@@ -1607,6 +1677,8 @@ async function onAction(el) {
   const id = el.dataset.id;
   switch (el.dataset.action) {
     case 'add-tx': return openSheet(txForm(null, el.dataset.kind ?? 'expense'), 'input[name=amount]');
+    case 'spend-range': state.spendMonths = Number(el.dataset.months) || 1; return render();
+    case 'spend-cat': return el.dataset.cat ? openSheet(spendCategoryDetail(el.dataset.cat)) : undefined;
     case 'edit-tx': return openSheet(txForm(state.transactions.find((t) => t.id === id)));
     case 'delete-tx': {
       const t = state.transactions.find((x) => x.id === id);
@@ -1862,6 +1934,13 @@ function installEvents() {
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-action]');
     if (!el || el.disabled) return;
+    onAction(el).catch(reportError);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const el = e.target.closest?.('[role="button"][data-action]');
+    if (!el || el.tagName === 'BUTTON') return;
+    e.preventDefault();
     onAction(el).catch(reportError);
   });
   document.addEventListener('submit', (e) => {

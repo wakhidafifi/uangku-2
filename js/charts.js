@@ -16,6 +16,48 @@ export function barList(items, color) {
     </li>`).join('')}</ul>`;
 }
 
+// Ranked horizontal bars that open a detail when tapped. Each row names its
+// value and share; `change` is an optional "▲ 12%" against the period before.
+export function rankList(items, color) {
+  const max = Math.max(...items.map((i) => i.value), 1);
+  return `<ul class="barlist rank">${items.map((i, n) => `
+    <li${i.action ? ` data-action="${i.action}" data-cat="${esc(i.key)}" role="button" tabindex="0"` : ''}>
+      <div class="bl-row"><span class="bl-label"><b class="rank-n">${n + 1}</b>${esc(i.label)}</span>
+        <span class="bl-value">${fmtIDR(i.value)} <small>${Math.round(i.share * 100)}%</small></span></div>
+      <div class="bl-track"><div class="bl-bar" style="width:${Math.max(1, (i.value / max) * 100).toFixed(1)}%;background:var(${color})"></div></div>
+      ${i.change ? `<small class="bl-change ${i.change.dir}">${i.change.text}</small>` : ''}
+    </li>`).join('')}</ul>`;
+}
+
+// One series per month (e.g. one category's spending), bars on a baseline.
+export function seriesBars(series, color, label) {
+  const W = 340; const H = 150; const L = 44; const R = 4; const T = 10; const B = 22;
+  const pw = W - L - R; const ph = H - T - B;
+  const max = niceMax(Math.max(...series.map((s) => s.value), 0));
+  const y = (v) => T + ph - (v / max) * ph;
+  const gw = pw / series.length;
+  const bw = Math.min(22, gw - 10);
+  const grid = [0, max / 2, max].map((v) => `
+    <line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="grid${v === 0 ? ' base' : ''}"/>
+    <text x="${L - 6}" y="${y(v) + 4}" class="tick ytick" text-anchor="end">${fmtCompact(v)}</text>`).join('');
+  const bars = series.map((s, i) => {
+    const cx = L + gw * i + gw / 2;
+    return `
+      <path d="${barPath(cx - bw / 2, y(s.value), bw, T + ph - y(s.value))}" fill="var(${color})"/>
+      <text x="${cx}" y="${H - 6}" class="tick" text-anchor="middle">${fmtMonthShort(s.ym)}</text>
+      <rect x="${L + gw * i}" y="${T}" width="${gw}" height="${ph + B}" class="hit" data-tip="${esc(`${fmtMonth(s.ym)}\n${fmtIDR(s.value)}`)}" data-x="${cx}"/>`;
+  }).join('');
+  const table = `<details class="tableview"><summary>Lihat tabel</summary><table>
+    <thead><tr><th>Bulan</th><th>${esc(label)}</th></tr></thead>
+    <tbody>${series.map((s) => `<tr><td>${fmtMonth(s.ym)}</td><td>${fmtIDR(s.value)}</td></tr>`).join('')}</tbody></table></details>`;
+  return `
+    <div class="chart" data-chart="bars">
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)} ${series.length} bulan terakhir">
+        ${grid}${bars}<line class="cross" x1="0" x2="0" y1="${T}" y2="${T + ph}" visibility="hidden"/>
+      </svg><div class="tip" hidden></div>
+    </div>${table}`;
+}
+
 function niceMax(v) {
   if (v <= 0) return 1;
   const p = 10 ** Math.floor(Math.log10(v));

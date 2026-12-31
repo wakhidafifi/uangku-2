@@ -508,6 +508,57 @@ export function monthlySeries(transactions, endYm, n) {
   return out;
 }
 
+// Where the money went over the `months` months ending at endYm: each
+// category's total, its share, and the same-length period just before it.
+// The largest single expenses come too. A transfer's fee counts as spending.
+export function spendBreakdown(transactions, endYm, months = 1) {
+  const startYm = addMonths(endYm, -(months - 1));
+  const prevStart = addMonths(startYm, -months);
+  const prevEnd = addMonths(startYm, -1);
+  const cur = new Map();
+  const prev = new Map();
+  const items = [];
+  let total = 0;
+  let prevTotal = 0;
+  const add = (map, cat, amt) => map.set(cat, (map.get(cat) ?? 0) + amt);
+  for (const t of transactions) {
+    let cat; let amt;
+    if (t.kind === 'expense') { cat = t.category; amt = t.amount; }
+    else if (t.kind === 'transfer' && t.fee > 0) { cat = ADMIN_CATEGORY; amt = t.fee; }
+    else continue;
+    const ym = ymOf(t.date);
+    if (ym >= startYm && ym <= endYm) {
+      total += amt; add(cur, cat, amt);
+      if (t.kind === 'expense') items.push(t);
+    } else if (ym >= prevStart && ym <= prevEnd) {
+      prevTotal += amt; add(prev, cat, amt);
+    }
+  }
+  const byCategory = [...cur].map(([category, amount]) => ({
+    category, amount, share: total ? amount / total : 0, prev: prev.get(category) ?? 0,
+  })).sort((a, b) => b.amount - a.amount || a.category.localeCompare(b.category));
+  const largest = items.sort((a, b) => b.amount - a.amount || b.date.localeCompare(a.date)).slice(0, 5);
+  return { startYm, endYm, months, total, prevTotal, byCategory, largest };
+}
+
+// One category's spending per month, for its trend.
+export function categorySeries(transactions, category, endYm, n) {
+  const out = [];
+  for (let i = n - 1; i >= 0; i--) {
+    const ym = addMonths(endYm, -i);
+    const c = monthSummary(transactions, ym).byCategory.find((x) => x.category === category);
+    out.push({ ym, value: c ? c.amount : 0 });
+  }
+  return out;
+}
+
+// "naik 12%" / "turun 8%" against an earlier amount; null when there is none.
+export function changeVs(now, before) {
+  if (!before) return null;
+  const pct = Math.round(((now - before) / before) * 100);
+  return { pct, dir: pct > 0 ? 'up' : pct < 0 ? 'down' : 'same' };
+}
+
 export function allMonths(transactions) {
   return [...new Set(transactions.map((t) => ymOf(t.date)))].sort();
 }
